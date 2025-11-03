@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Book Room | Hotel Reservation</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+body { background-color: #f4f6f9; font-family: Arial, sans-serif; }
+.container { margin-top: 50px; max-width: 600px; }
+.card { padding: 20px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+.btn { margin-top: 15px; }
+
+
+.navbar {
+  background-color: #007bff;
+}
+
+.navbar-brand, .nav-link, .navbar-text {
+  color: white !important;
+  font-weight: 500;
+}
+
+.nav-link:hover {
+  color: #dfe9ff !important;
+}
+
+h3 {
+  color: #343a40;
+  font-weight: 600;
+  margin-top: 120px;
+}
+
+.logout-btn {
+  background-color: #dc3545;
+  color: #fff;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 6px;
+  transition: background-color 0.2s;
+}
+
+.logout-btn:hover {
+  background-color: #c82333;
+}
+
+
+</style>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar navbar-expand-lg navbar-dark fixed-top">
+  <div class="container-fluid px-4">
+    <a class="navbar-brand" href="#">Hotel User</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <div class="collapse navbar-collapse justify-content-between" id="navbarNav">
+      <ul class="navbar-nav">
+        <li class="nav-item"><a class="nav-link" href="user_dashboard.html">Dashboard</a></li>
+        <li class="nav-item"><a class="nav-link" href="hotels.html">View Hotels</a></li>
+        <li class="nav-item"><a class="nav-link" href="my_bookings.html">My Bookings</a></li>
+      </ul>
+      <div class="d-flex align-items-center">
+        <span class="navbar-text me-3">Welcome, <strong id="userName"></strong></span>
+        <button id="logoutBtn" class="logout-btn">Logout</button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<div class="container">
+  <h3 class="mb-4">Book Room</h3>
+  <div class="card">
+    <p><strong>Room:</strong> <span id="roomNumber"></span></p>
+    <p><strong>Type:</strong> <span id="roomType"></span></p>
+    <p><strong>Price:</strong> ₹<span id="roomPrice"></span></p>
+    <p><strong>Hotel:</strong> <span id="hotelName"></span></p>
+
+    <div class="mb-3">
+      <label for="checkIn" class="form-label">Check-In Date</label>
+      <input type="date" id="checkIn" class="form-control" required>
+    </div>
+
+    <div class="mb-3">
+      <label for="checkOut" class="form-label">Check-Out Date</label>
+      <input type="date" id="checkOut" class="form-control" required>
+    </div>
+
+    <button id="bookBtn" class="btn btn-primary w-100">Book Now</button>
+  </div>
+</div>
+
+<script>
+const API_URL = "http://localhost:2525/api";
+
+// Get roomId from URL
+const urlParams = new URLSearchParams(window.location.search);
+const roomId = urlParams.get("roomId");
+if (!roomId) {
+    alert("No room selected.");
+    throw new Error("roomId missing in URL");
+}
+
+// Elements
+const roomNumberEl = document.getElementById("roomNumber");
+const roomTypeEl = document.getElementById("roomType");
+const roomPriceEl = document.getElementById("roomPrice");
+const hotelNameEl = document.getElementById("hotelName");
+const checkInEl = document.getElementById("checkIn");
+const checkOutEl = document.getElementById("checkOut");
+const bookBtn = document.getElementById("bookBtn");
+
+// Load room info
+async function loadRoom() {
+    try {
+        const res = await fetch(`${API_URL}/rooms/${roomId}`);
+        if (!res.ok) throw new Error("Failed to fetch room info");
+        const room = await res.json();
+
+        roomNumberEl.textContent = room.roomNumber;
+        roomTypeEl.textContent = room.type;
+        roomPriceEl.textContent = room.price;
+        hotelNameEl.textContent = room.hotel?.name || "N/A";
+
+        if (room.status !== "available") {
+            bookBtn.disabled = true;
+            bookBtn.textContent = "Unavailable";
+        }
+    } catch(err) {
+        console.error("Error loading room:", err);
+        alert("Failed to load room info.");
+    }
+}
+
+// Book room
+bookBtn.addEventListener("click", async () => {
+    const checkIn = checkInEl.value;
+    const checkOut = checkOutEl.value;
+
+    if (!checkIn || !checkOut) {
+        alert("Please select both check-in and check-out dates.");
+        return;
+    }
+
+    // Get logged-in userId from localStorage
+    const userId = localStorage.getItem("userId");
+    if (!userId) {
+        alert("❌ You must be logged in to book.");
+        return;
+    }
+
+    const payload = {
+        roomId: parseInt(roomId),
+        userId: parseInt(userId),
+        checkIn,
+        checkOut
+    };
+
+    try {
+        const res = await fetch(`${API_URL}/bookings`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+
+        const data = await res.json();
+        console.log(data);
+
+        if (res.ok) {
+            alert(`✅ Booking successful! Total: ₹${data.totalPrice}`);
+            window.location.href = "user_dashboard.html"; // redirect after booking
+        } else {
+            alert("❌ Booking failed: " + (data.message || "Unknown error"));
+        }
+    } catch(err) {
+        console.error("Booking error:", err);
+        alert("❌ Booking failed: " + err.message);
+    }
+});
+
+// Initial load
+loadRoom();
+</script>
+</body>
+</html>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rooms | Hotel Reservation</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>
+body { background-color: #f4f6f9; font-family: Arial, sans-serif; }
+.container { margin-top: 50px; }
+.card { margin-bottom: 20px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+.card img { width: 100%; height: 180px; object-fit: cover; }
+
+
+
+
+
+.navbar {
+  background-color: #007bff;
+}
+
+.navbar-brand, .nav-link, .navbar-text {
+  color: white !important;
+  font-weight: 500;
+}
+
+.nav-link:hover {
+  color: #dfe9ff !important;
+}
+
+h3 {
+  color: #343a40;
+  font-weight: 600;
+  margin-top: 120px;
+}
+
+.logout-btn {
+  background-color: #dc3545;
+  color: #fff;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 6px;
+  transition: background-color 0.2s;
+}
+
+.logout-btn:hover {
+  background-color: #c82333;
+}
+
+
+</style>
+</head>
+<body>
+
+<!-- Navbar -->
+<nav class="navbar navbar-expand-lg navbar-dark fixed-top">
+  <div class="container-fluid px-4">
+    <a class="navbar-brand" href="#">Hotel User</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+
+    <div class="collapse navbar-collapse justify-content-between" id="navbarNav">
+      <ul class="navbar-nav">
+        <li class="nav-item"><a class="nav-link" href="hotels.html">View Hotels</a></li>
+        <li class="nav-item"><a class="nav-link" href="my_bookings.html">My Bookings</a></li>
+      </ul>
+      <div class="d-flex align-items-center">
+        <span class="navbar-text me-3">Welcome, <strong id="userName"></strong></span>
+        <button id="logoutBtn" class="logout-btn">Logout</button>
+      </div>
+    </div>
+  </div>
+</nav>
+<div class="container">
+  <h3 id="hotelTitle" class="mb-4">Available Rooms</h3>
+  <div id="roomsContainer" class="row"></div>
+</div>
+
+<script>
+const API_URL = "http://localhost:2525/api";
+
+// Get hotelId from URL
+const urlParams = new URLSearchParams(window.location.search);
+const hotelId = urlParams.get("hotelId");
+if(!hotelId) {
+    document.getElementById("roomsContainer").innerHTML = "<p>No hotel selected.</p>";
+}
+
+// Fetch hotel info to display name
+async function fetchHotelName() {
+    try {
+        const res = await fetch(`${API_URL}/hotels/${hotelId}`);
+        if(!res.ok) throw new Error("Failed to fetch hotel");
+        const hotel = await res.json();
+        document.getElementById("hotelTitle").textContent = `Available Rooms - ${hotel.name}`;
+    } catch(err) {
+        console.error("Error fetching hotel:", err);
+    }
+}
+
+// Fetch rooms for this hotel
+async function fetchRooms() {
+    try {
+        const res = await fetch(`${API_URL}/rooms`);
+        if(!res.ok) throw new Error("Failed to fetch rooms");
+        const rooms = await res.json();
+
+        const filteredRooms = rooms.filter(room => room.hotel?.id == parseInt(hotelId));
+        const container = document.getElementById("roomsContainer");
+        container.innerHTML = "";
+
+        if(filteredRooms.length === 0) {
+            container.innerHTML = `<p class="text-muted">No rooms available for this hotel.</p>`;
+            return;
+        }
+
+        filteredRooms.forEach(room => {
+            const roomCard = document.createElement("div");
+            roomCard.className = "col-md-4";
+            roomCard.innerHTML = `
+                <div class="card p-2">
+                    <img src="${room.imageUrl || 'https://via.placeholder.com/400x180'}" alt="Room ${room.roomNumber}">
+                    <h5>Room: ${room.roomNumber}</h5>
+                    <p>Type: ${room.type}</p>
+                    <p>Price: ₹${room.price}</p>
+                    <p>Status: ${room.status}</p>
+                    <a href="booking.html?roomId=${room.id}" class="btn btn-primary w-100 ${room.status !== 'available' ? 'disabled' : ''}">
+                        ${room.status === 'available' ? 'Book Now' : 'Unavailable'}
+                    </a>
+                </div>
+            `;
+            container.appendChild(roomCard);
+        });
+
+    } catch(err) {
+        console.error("Error fetching rooms:", err);
+        document.getElementById("roomsContainer").innerHTML = '<p class="text-danger">Failed to load rooms.</p>';
+    }
+}
+
+// Logout
+document.getElementById("logoutBtn").onclick = () => {
+  localStorage.clear();
+  window.location.href = "index.html";
+};
+
+fetchHotelName();
+fetchRooms();
+</script>
+</body>
+</html>
